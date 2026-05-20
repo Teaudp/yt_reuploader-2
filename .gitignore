@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+auth/token.pickle
+auth/client_secrets.json
+downloads/*.mp4
+downloads/*.webm
+downloads/*.mkv
+downloads/*.jpg
+downloads/*.json
+logs/*.log
+.env

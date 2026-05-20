@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YT Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset & root ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #060608;
+      --surface:  #0e0f14;
+      --card:     #13141b;
+      --border:   #1e2030;
+      --border2:  #2a2d3e;
+      --text:     #e8eaf0;
+      --muted:    #5a5f78;
+      --accent:   #ff3c5f;
+      --accent2:  #ff6b35;
+      --green:    #00e87a;
+      --blue:     #4d9eff;
+      --yellow:   #ffd166;
+      --radius:   12px;
+      --font-ui:  'Syne', sans-serif;
+      --font-mono:'DM Mono', monospace;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated grid background ────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: .35;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      top: -40%;
+      left: -10%;
+      width: 60vw;
+      height: 60vw;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,60,95,.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+      animation: pulse-glow 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse-glow {
+      0%   { opacity: .4; transform: scale(1); }
+      100% { opacity: 1;  transform: scale(1.15); }
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .layout {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+    }
+
+    /* ── Header ──────────────────────────────────────────────────── */
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(6,6,8,.8);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .logo-text {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -.5px;
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    .header-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Auth badge */
+    .auth-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      letter-spacing: .5px;
+      cursor: pointer;
+      transition: all .2s;
+      border: 1.5px solid;
+    }
+
+    .auth-badge.connected {
+      color: var(--green);
+      border-color: var(--green);
+      background: rgba(0,232,122,.08);
+    }
+
+    .auth-badge.disconnected {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: rgba(255,60,95,.08);
+    }
+
+    .auth-badge:hover { opacity: .8; }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    .dot.green  { background: var(--green); }
+    .dot.red    { background: var(--accent); }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+
+    /* ── Left Panel ──────────────────────────────────────────────── */
+    .panel-left {
+      border-right: 1px solid var(--border);
+      padding: 24px;
+      overflow-y: auto;
+      background: rgba(14,15,20,.6);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* URL area */
+    .url-area {
+      width: 100%;
+      min-height: 140px;
+      background: var(--surface);
+      border: 1.5px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 12px;
+      resize: vertical;
+      transition: border-color .2s;
+      line-height: 1.7;
+    }
+
+    .url-area:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .url-area::placeholder { color: var(--muted); }
+
+    /* Form fields */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .field input,
+    .field textarea,
+    .field select {
+      background: var(--surface);
+      border: 1.5px solid var(--border2);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      padding: 9px 12px;
+      transition: border-color .2s;
+      width: 100%;
+    }
+
+    .field input:focus,
+    .field textarea:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .field select option { background: var(--card); }
+
+    .field textarea { resize: vertical; min-height: 70px; line-height: 1.6; }
+
+    /* Privacy pills */
+    .privacy-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .privacy-pill {
+      flex: 1;
+      padding: 7px 0;
+      border-radius: 8px;
+      border: 1.5px solid var(--border2);
+      background: var(--surface);
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all .15s;
+    }
+
+    .privacy-pill:hover { border-color: var(--border2); color: var(--text); }
+    .privacy-pill.active.private  { border-color: var(--accent);  color: var(--accent);  background: rgba(255,60,95,.1); }
+    .privacy-pill.active.unlisted { border-color: var(--yellow);  color: var(--yellow);  background: rgba(255,209,102,.1); }
+    .privacy-pill.active.public   { border-color: var(--green);   color: var(--green);   background: rgba(0,232,122,.1); }
+
+    /* Submit button */
+    .btn-launch {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .5px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: opacity .2s, transform .1s;
+    }
+
+    .btn-launch::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+      opacity: 0;
+      transition: opacity .2s;
+    }
+
+    .btn-launch:hover { opacity: .9; }
+    .btn-launch:hover::before { opacity: 1; }
+    .btn-launch:active { transform: scale(.98); }
+    .btn-launch:disabled { opacity: .4; cursor: not-allowed; }
+
+    .btn-launch .btn-inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* ── Right Panel ─────────────────────────────────────────────── */
+    .panel-right {
+      padding: 24px 28px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Stats row */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .2s;
+    }
+
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .stat-card.queued::after    { background: var(--blue); }
+    .stat-card.running::after   { background: var(--yellow); }
+    .stat-card.done::after      { background: var(--green); }
+    .stat-card.error::after     { background: var(--accent); }
+
+    .stat-num {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .stat-card.queued  .stat-num { color: var(--blue); }
+    .stat-card.running .stat-num { color: var(--yellow); }
+    .stat-card.done    .stat-num { color: var(--green); }
+    .stat-card.error   .stat-num { color: var(--accent); }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+    }
+
+    /* Queue header */
+    .queue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-clear {
+      padding: 6px 14px;
+      background: transparent;
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .btn-clear:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Empty state */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 64px 32px;
+      color: var(--muted);
+      text-align: center;
+      border: 1.5px dashed var(--border2);
+      border-radius: 16px;
+    }
+
+    .empty-icon { font-size: 48px; opacity: .4; }
+    .empty-title { font-size: 16px; font-weight: 700; color: var(--text); opacity: .4; }
+    .empty-sub { font-size: 12px; font-family: var(--font-mono); opacity: .5; }
+
+    /* ── Job card ────────────────────────────────────────────────── */
+    .job-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color .3s;
+      animation: slide-in .3s ease;
+    }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .job-card.status-downloading { border-color: rgba(77,158,255,.4); }
+    .job-card.status-uploading   { border-color: rgba(255,209,102,.4); }
+    .job-card.status-done        { border-color: rgba(0,232,122,.3); }
+    .job-card.status-error       { border-color: rgba(255,60,95,.4); }
+
+    .job-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px 16px 12px;
+    }
+
+    .job-thumb {
+      width: 72px;
+      height: 46px;
+      border-radius: 6px;
+      background: var(--surface);
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--border2);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 20px;
+    }
+
+    .job-info { flex: 1; min-width: 0; }
+
+    .job-title {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+
+    .job-url {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .job-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: .3px;
+    }
+
+    .badge.queued       { background: rgba(77,158,255,.15);  color: var(--blue); }
+    .badge.downloading  { background: rgba(77,158,255,.15);  color: var(--blue); }
+    .badge.downloaded   { background: rgba(255,209,102,.12); color: var(--yellow); }
+    .badge.uploading    { background: rgba(255,209,102,.12); color: var(--yellow); }
+    .badge.done         { background: rgba(0,232,122,.12);   color: var(--green); }
+    .badge.error        { background: rgba(255,60,95,.12);   color: var(--accent); }
+
+    .job-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+    .btn-icon {
+      width: 28px; height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      border: 1px solid var(--border2);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      transition: all .15s;
+    }
+
+    .btn-icon:hover { background: var(--surface); color: var(--text); }
+    .btn-icon.danger:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Progress bar */
+    .job-progress {
+      padding: 0 16px 14px;
+    }
+
+    .progress-bar-wrap {
+      height: 4px;
+      background: var(--surface);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width .4s ease;
+    }
+
+    .fill-download { background: linear-gradient(90deg, var(--blue), #8ab4ff); }
+    .fill-upload   { background: linear-gradient(90deg, var(--yellow), var(--accent2)); }
+    .fill-done     { background: var(--green); }
+    .fill-error    { background: var(--accent); }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .progress-pct { font-weight: 600; }
+
+    /* Error message */
+    .job-error {
+      margin: 0 16px 14px;
+      padding: 10px 12px;
+      background: rgba(255,60,95,.08);
+      border: 1px solid rgba(255,60,95,.25);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      line-height: 1.5;
+    }
+
+    /* Done link */
+    .job-done-link {
+      margin: 0 16px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .yt-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: rgba(0,232,122,.1);
+      border: 1px solid rgba(0,232,122,.3);
+      border-radius: 8px;
+      color: var(--green);
+      text-decoration: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      transition: background .2s;
+    }
+
+    .yt-link:hover { background: rgba(0,232,122,.18); }
+
+    /* ── Notification toast ──────────────────────────────────────── */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    .toast {
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid;
+      backdrop-filter: blur(12px);
+      animation: toast-in .25s ease;
+    }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .toast.success {
+      background: rgba(0,232,122,.12);
+      border-color: rgba(0,232,122,.3);
+      color: var(--green);
+    }
+
+    .toast.error {
+      background: rgba(255,60,95,.12);
+      border-color: rgba(255,60,95,.3);
+      color: var(--accent);
+    }
+
+    .toast.info {
+      background: rgba(77,158,255,.12);
+      border-color: rgba(77,158,255,.3);
+      color: var(--blue);
+    }
+
+    /* ── Setup overlay ───────────────────────────────────────────── */
+    #setup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(6,6,8,.92);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .setup-box {
+      background: var(--card);
+      border: 1px solid var(--border2);
+      border-radius: 20px;
+      padding: 40px 44px;
+      max-width: 540px;
+      width: 90%;
+      text-align: center;
+    }
+
+    .setup-icon {
+      font-size: 52px;
+      margin-bottom: 16px;
+    }
+
+    .setup-box h2 {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .setup-box p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+      font-family: var(--font-mono);
+    }
+
+    .setup-steps {
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .setup-steps ol {
+      list-style: decimal inside;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 2;
+      color: var(--text);
+    }
+
+    .setup-steps li { margin: 0; }
+    .setup-steps code {
+      background: var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--accent2);
+    }
+
+    .btn-dismiss {
+      padding: 12px 28px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+
+    .btn-dismiss:hover { opacity: .85; }
+
+    /* ── Scrollbar ───────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* ── Responsive ──────────────────────────────────────────────── */
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Setup overlay (shown when client_secrets.json missing) -->
+<div id="setup-overlay" style="display:none">
+  <div class="setup-box">
+    <div class="setup-icon">🔑</div>
+    <h2>One-time Setup Required</h2>
+    <p>You need a Google OAuth credentials file before connecting your YouTube channel.</p>
+    <div class="setup-steps">
+      <ol>
+        <li>Go to <code>console.cloud.google.com</code></li>
+        <li>Create a project → enable <code>YouTube Data API v3</code></li>
+        <li>Create <code>OAuth 2.0</code> credentials (Desktop App)</li>
+        <li>Download the JSON file</li>
+        <li>Save it as <code>auth/client_secrets.json</code></li>
+        <li>Restart the server</li>
+      </ol>
+    </div>
+    <button class="btn-dismiss" onclick="document.getElementById('setup-overlay').style.display='none'">Got it</button>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- ── Header ──────────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">▶</div>
+      <div class="logo-text">YT <span>Pipeline</span></div>
+    </div>
+    <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-left:8px">
+      Download → Upload in one shot
+    </div>
+    <div class="header-right">
+      <div id="auth-badge" class="auth-badge disconnected" onclick="handleAuthClick()">
+        <div class="dot red" id="auth-dot"></div>
+        <span id="auth-label">Connect YouTube</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Left panel ──────────────────────────────────────────────── -->
+  <aside class="panel-left">
+
+    <!-- URLs -->
+    <div>
+      <div class="section-label">Video URLs</div>
+      <textarea
+        id="url-input"
+        class="url-area"
+        placeholder="Paste YouTube URLs here&#10;One per line — up to 10 videos&#10;&#10;https://youtube.com/watch?v=...&#10;https://youtube.com/watch?v=..."
+      ></textarea>
+      <div style="margin-top:6px;font-family:var(--font-mono);font-size:10px;color:var(--muted);text-align:right">
+        <span id="url-count">0</span> / 10 URLs
+      </div>
+    </div>
+
+    <!-- Title -->
+    <div class="field">
+      <label>Title Override</label>
+      <input type="text" id="f-title" placeholder="Leave blank to use original title" value="retrac cheat"/>
+    </div>
+
+    <!-- Description -->
+    <div class="field">
+      <label>Description</label>
+      <textarea id="f-desc" placeholder="Leave blank to use original description">discord.gg/pYRCG7kaGV</textarea>
+    </div>
+
+    <!-- Tags -->
+    <div class="field">
+      <label>Tags (comma separated)</label>
+      <input type="text" id="f-tags" placeholder="music, vlog, tutorial"/>
+    </div>
+
+    <!-- Privacy -->
+    <div class="field">
+      <label>Privacy</label>
+      <div class="privacy-group" id="privacy-group">
+        <button class="privacy-pill active private"  data-val="private"  onclick="setPrivacy(this)">🔒 Private</button>
+        <button class="privacy-pill unlisted"         data-val="unlisted" onclick="setPrivacy(this)">🔗 Unlisted</button>
+        <button class="privacy-pill public"           data-val="public"   onclick="setPrivacy(this)">🌍 Public</button>
+      </div>
+    </div>
+
+    <!-- Category -->
+    <div class="field">
+      <label>Category</label>
+      <select id="f-category">
+        <option value="1">Film & Animation</option>
+        <option value="2">Autos & Vehicles</option>
+        <option value="10">Music</option>
+        <option value="15">Pets & Animals</option>
+        <option value="17">Sports</option>
+        <option value="20">Gaming</option>
+        <option value="22" selected>People & Blogs</option>
+        <option value="23">Comedy</option>
+        <option value="24">Entertainment</option>
+        <option value="25">News & Politics</option>
+        <option value="26">Howto & Style</option>
+        <option value="27">Education</option>
+        <option value="28">Science & Technology</option>
+        <option value="29">Nonprofits & Activism</option>
+      </select>
+    </div>
+
+    <!-- Launch -->
+    <button class="btn-launch" id="launch-btn" onclick="launchQueue()">
+      <div class="btn-inner">
+        <span>🚀</span>
+        <span>Launch Pipeline</span>
+      </div>
+    </button>
+
+  </aside>
+
+  <!-- ── Right panel ─────────────────────────────────────────────── -->
+  <main class="panel-right">
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card queued">
+        <div class="stat-num" id="stat-queued">0</div>
+        <div class="stat-label">Queued</div>
+      </div>
+      <div class="stat-card running">
+        <div class="stat-num" id="stat-running">0</div>
+        <div class="stat-label">Running</div>
+      </div>
+      <div class="stat-card done">
+        <div class="stat-num" id="stat-done">0</div>
+        <div class="stat-label">Done</div>
+      </div>
+      <div class="stat-card error">
+        <div class="stat-num" id="stat-error">0</div>
+        <div class="stat-label">Errors</div>
+      </div>
+    </div>
+
+    <!-- Queue header -->
+    <div class="queue-header">
+      <div class="section-label" style="margin-bottom:0">Upload Queue</div>
+      <button class="btn-clear" onclick="clearDone()">Clear Finished</button>
+    </div>
+
+    <!-- Job list -->
+    <div id="job-list">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">📭</div>
+        <div class="empty-title">Queue is empty</div>
+        <div class="empty-sub">Paste some URLs and hit Launch Pipeline</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let jobs    = {};   // id → job obj
+let privacy = "private";
+let authenticated  = false;
+let hasSecrets     = false;
+
+// ─── SSE connection ───────────────────────────────────────────────────────────
+function connectSSE() {
+  const es = new EventSource("/api/events");
+
+  es.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "snapshot") {
+      jobs = {};
+      msg.jobs.forEach(j => { jobs[j.id] = j; });
+      renderAll();
+    } else if (msg.type === "job_update") {
+      jobs[msg.job.id] = msg.job;
+      renderJob(msg.job);
+      updateStats();
+    } else if (msg.type === "job_deleted") {
+      delete jobs[msg.job_id];
+      const el = document.getElementById(`job-${msg.job_id}`);
+      if (el) el.remove();
+      updateStats();
+      checkEmpty();
+    } else if (msg.type === "jobs_cleared") {
+      msg.cleared.forEach(id => {
+        delete jobs[id];
+        const el = document.getElementById(`job-${id}`);
+        if (el) el.remove();
+      });
+      updateStats();
+      checkEmpty();
+    } else if (msg.type === "auth_success") {
+      authenticated = true;
+      updateAuthBadge();
+      toast("YouTube connected ✓", "success");
+    }
+  };
+
+  es.onerror = () => {
+    setTimeout(connectSSE, 3000);
+  };
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+async function init() {
+  const res  = await fetch("/api/status");
+  const data = await res.json();
+  authenticated = data.authenticated;
+  hasSecrets    = data.has_secrets;
+
+  if (!hasSecrets) {
+    document.getElementById("setup-overlay").style.display = "flex";
+  }
+
+  updateAuthBadge();
+  connectSSE();
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+function updateAuthBadge() {
+  const badge = document.getElementById("auth-badge");
+  const label = document.getElementById("auth-label");
+  const dot   = document.getElementById("auth-dot");
+
+  if (authenticated) {
+    badge.className = "auth-badge connected";
+    label.textContent = "YouTube Connected";
+    dot.className   = "dot green";
+  } else {
+    badge.className = "auth-badge disconnected";
+    label.textContent = "Connect YouTube";
+    dot.className   = "dot red";
+  }
+}
+
+async function handleAuthClick() {
+  if (authenticated) {
+    if (!confirm("Disconnect YouTube account?")) return;
+    await fetch("/api/auth/revoke", { method: "POST" });
+    authenticated = false;
+    updateAuthBadge();
+    toast("Disconnected", "info");
+    return;
+  }
+  if (!hasSecrets) {
+    document.getElementById("setup-overlay").style.display = "flex";
+    return;
+  }
+  const res  = await fetch("/api/auth/start");
+  const data = await res.json();
+  if (data.error) { toast(data.error, "error"); return; }
+
+  const popup = window.open(data.auth_url, "yt_auth", "width=540,height=700,left=200,top=100");
+  toast("Waiting for Google sign-in…", "info");
+
+  // Listen for postMessage from the callback page
+  const msgHandler = (event) => {
+    if (event.data === "auth_success") {
+      window.removeEventListener("message", msgHandler);
+      clearInterval(pollTimer);
+      authenticated = true;
+      updateAuthBadge();
+      toast("YouTube connected ✓", "success");
+    }
+  };
+  window.addEventListener("message", msgHandler);
+
+  // Fallback: poll /api/status every 2s in case postMessage doesn't fire
+  const pollTimer = setInterval(async () => {
+    try {
+      const r = await fetch("/api/status");
+      const d = await r.json();
+      if (d.authenticated) {
+        clearInterval(pollTimer);
+        window.removeEventListener("message", msgHandler);
+        authenticated = true;
+        updateAuthBadge();
+        toast("YouTube connected ✓", "success");
+      }
+    } catch(e) {}
+  }, 2000);
+
+  // Stop polling after 3 minutes
+  setTimeout(() => {
+    clearInterval(pollTimer);
+    window.removeEventListener("message", msgHandler);
+  }, 180000);
+}
+
+// ─── Privacy ──────────────────────────────────────────────────────────────────
+function setPrivacy(btn) {
+  privacy = btn.dataset.val;
+  document.querySelectorAll(".privacy-pill").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+// ─── URL counter ──────────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("url-input").addEventListener("input", () => {
+    const urls = getURLs();
+    document.getElementById("url-count").textContent = urls.length;
+  });
+  init();
+});
+
+function getURLs() {
+  return document.getElementById("url-input")
+    .value.split("\n")
+    .map(l => l.trim())
+    .filter(l => l.startsWith("http"));
+}
+
+// ─── Launch ───────────────────────────────────────────────────────────────────
+async function launchQueue() {
+  const urls = getURLs().slice(0, 10);
+  if (!urls.length) { toast("Paste at least one URL", "error"); return; }
+  if (!authenticated) { toast("Connect your YouTube account first", "error"); return; }
+
+  document.getElementById("launch-btn").disabled = true;
+
+  const body = {
+    urls,
+    title:       document.getElementById("f-title").value.trim(),
+    description: document.getElementById("f-desc").value.trim(),
+    tags:        document.getElementById("f-tags").value.trim(),
+    privacy,
+    category_id: document.getElementById("f-category").value,
+  };
+
+  const res  = await fetch("/api/jobs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  toast(`Queued ${data.queued.length} video(s)`, "success");
+  document.getElementById("url-input").value = "";
+  document.getElementById("url-count").textContent = "0";
+  document.getElementById("launch-btn").disabled = false;
+}
+
+// ─── Delete job ───────────────────────────────────────────────────────────────
+async function deleteJob(id) {
+  await fetch(`/api/jobs/${id}`, { method: "DELETE" });
+}
+
+async function clearDone() {
+  await fetch("/api/jobs/clear", { method: "POST" });
+}
+
+// ─── Rendering ────────────────────────────────────────────────────────────────
+function renderAll() {
+  const list = document.getElementById("job-list");
+  // Remove all job cards
+  list.querySelectorAll(".job-card").forEach(el => el.remove());
+  // Re-add in order
+  Object.values(jobs).forEach(j => renderJob(j));
+  updateStats();
+  checkEmpty();
+}
+
+function renderJob(job) {
+  const existing = document.getElementById(`job-${job.id}`);
+  const card     = buildCard(job);
+
+  if (existing) {
+    existing.replaceWith(card);
+  } else {
+    const list = document.getElementById("job-list");
+    const empty = document.getElementById("empty-state");
+    if (empty) empty.style.display = "none";
+    list.appendChild(card);
+  }
+  checkEmpty();
+}
+
+function buildCard(job) {
+  const wrap = document.createElement("div");
+  wrap.className = `job-card status-${job.status}`;
+  wrap.id        = `job-${job.id}`;
+
+  const title    = job.original_title || shortenUrl(job.url);
+  const pct      = job.progress || 0;
+  const isActive = ["downloading","uploading"].includes(job.status);
+
+  let fillClass = "fill-download";
+  if (job.status === "uploading") fillClass = "fill-upload";
+  if (job.status === "done")      fillClass = "fill-done";
+  if (job.status === "error")     fillClass = "fill-error";
+
+  let statusLabel = job.status;
+  let statusIcon  = "⏳";
+  if (job.status === "queued")      { statusLabel = "Queued";      statusIcon = "⏳"; }
+  if (job.status === "downloading") { statusLabel = "Downloading"; statusIcon = "⬇️"; }
+  if (job.status === "downloaded")  { statusLabel = "Processing";  statusIcon = "⚙️"; }
+  if (job.status === "uploading")   { statusLabel = "Uploading";   statusIcon = "⬆️"; }
+  if (job.status === "done")        { statusLabel = "Done";        statusIcon = "✓"; }
+  if (job.status === "error")       { statusLabel = "Error";       statusIcon = "✕"; }
+
+  let speedInfo = "";
+  if (isActive) {
+    const parts = [];
+    if (job.speed) parts.push(job.speed);
+    if (job.eta)   parts.push(`ETA ${job.eta}`);
+    speedInfo = parts.join("  ·  ");
+  }
+
+  wrap.innerHTML = `
+    <div class="job-top">
+      <div class="job-thumb">▶</div>
+      <div class="job-info">
+        <div class="job-title" title="${esc(title)}">${esc(title)}</div>
+        <div class="job-url">${esc(job.url)}</div>
+        <div class="job-meta">
+          <span class="badge ${job.status}">${statusIcon} ${statusLabel}</span>
+          ${job.duration ? `<span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${fmtDuration(job.duration)}</span>` : ""}
+        </div>
+      </div>
+      <div class="job-actions">
+        ${job.status === "done"
+          ? `<a class="btn-icon" href="${esc(job.yt_url)}" target="_blank" title="Open on YouTube" style="text-decoration:none">🔗</a>`
+          : ""}
+        <button class="btn-icon danger" title="Remove" onclick="deleteJob('${job.id}')">✕</button>
+      </div>
+    </div>
+
+    ${isActive || job.status === "done" || job.status === "error" ? `
+    <div class="job-progress">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill ${fillClass}" style="width:${pct}%"></div>
+      </div>
+      <div class="progress-meta">
+        <span>${speedInfo}</span>
+        <span class="progress-pct">${pct}%</span>
+      </div>
+    </div>` : ""}
+
+    ${job.status === "error" ? `
+    <div class="job-error">⚠ ${esc(job.error_msg)}</div>` : ""}
+
+    ${job.status === "done" && job.yt_url ? `
+    <div class="job-done-link">
+      <a class="yt-link" href="${esc(job.yt_url)}" target="_blank">
+        ▶ Watch on YouTube — ${esc(job.yt_url)}
+      </a>
+    </div>` : ""}
+  `;
+
+  return wrap;
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+function updateStats() {
+  const all = Object.values(jobs);
+  const count = (fn) => all.filter(fn).length;
+
+  document.getElementById("stat-queued").textContent =
+    count(j => j.status === "queued");
+  document.getElementById("stat-running").textContent =
+    count(j => ["downloading","downloaded","uploading"].includes(j.status));
+  document.getElementById("stat-done").textContent =
+    count(j => j.status === "done");
+  document.getElementById("stat-error").textContent =
+    count(j => j.status === "error");
+}
+
+function checkEmpty() {
+  const empty   = document.getElementById("empty-state");
+  const hasJobs = Object.keys(jobs).length > 0;
+  if (empty) empty.style.display = hasJobs ? "none" : "flex";
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+function toast(msg, type = "info") {
+  const c = document.getElementById("toast-container");
+  const t = document.createElement("div");
+  t.className   = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s || "")
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function shortenUrl(url) {
+  try { return new URL(url).hostname + "…"; } catch { return url; }
+}
+
+function fmtDuration(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2,"0")}`;
+}
+</script>
+</body>
+</html>
